@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Bharat Temp-Track: A live, interactive glass thermometer dashboard measuring real-time temperatures and weather conditions across any city in India with beautiful climate simulations.">
+  <title>Bharat Temp-Track | Live Temperature & Weather of India</title>
+  
+  <!-- Premium Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="temp.css">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+
+<body>
+
+  <!-- Ambient Glow Backgrounds -->
+  <div class="ambient-glow" id="ambientGlow"></div>
+  
+  <!-- Weather Dynamic Effects overlays -->
+  <div class="weather-overlay rain" id="rainOverlay"></div>
+  <div class="weather-overlay heat" id="heatOverlay"></div>
+  <div class="weather-overlay lightning" id="lightningOverlay"></div>
+  <div class="particles-container" id="uiParticles"></div>
+
+  <!-- SVG turbulent displacement filter for interactive mercury track liquid ripple -->
+  <svg style="position:absolute; width:0; height:0;">
+    <defs>
+      <filter id="turbulent-displace" colorInterpolationFilters="sRGB" x="-20%" y="-20%" width="140%" height="140%">
+        <feTurbulence type="turbulence" baseFrequency="0.02" numOctaves="10" result="noise1" seed="1" />
+        <feOffset in="noise1" dx="0" dy="0" result="offsetNoise1">
+          <animate attributeName="dy" values="700; 0" dur="6s" repeatCount="indefinite" calcMode="linear" />
+        </feOffset>
+        <feTurbulence type="turbulence" baseFrequency="0.02" numOctaves="10" result="noise2" seed="1" />
+        <feOffset in="noise2" dx="0" dy="0" result="offsetNoise2">
+          <animate attributeName="dy" values="0; -700" dur="6s" repeatCount="indefinite" calcMode="linear" />
+        </feOffset>
+        <feTurbulence type="turbulence" baseFrequency="0.02" numOctaves="10" result="noise3" seed="2" />
+        <feOffset in="noise3" dx="0" dy="0" result="offsetNoise3">
+          <animate attributeName="dx" values="490; 0" dur="6s" repeatCount="indefinite" calcMode="linear" />
+        </feOffset>
+        <feTurbulence type="turbulence" baseFrequency="0.02" numOctaves="10" result="noise4" seed="2" />
+        <feOffset in="noise4" dx="0" dy="0" result="offsetNoise4">
+          <animate attributeName="dx" values="0; -490" dur="6s" repeatCount="indefinite" calcMode="linear" />
+        </feOffset>
+        <feComposite in="offsetNoise1" in2="offsetNoise2" result="part1" />
+        <feComposite in="offsetNoise3" in2="offsetNoise4" result="part2" />
+        <feBlend in="part1" in2="part2" mode="color-dodge" result="combinedNoise" />
+        <feDisplacementMap in="SourceGraphic" in2="combinedNoise" scale="30" xChannelSelector="R" yChannelSelector="B" />
+      </filter>
+    </defs>
+  </svg>
+
+  <main id="app">
+    <div class="dashboard-container">
+      
+      <!-- Left Column: Controls and Stats -->
+      <section class="control-panel glass-panel">
+        
+        <!-- Header -->
+        <header class="dashboard-header">
+          <div class="logo-area">
+            <span class="badge badge-glow">LIVE BHARAT WEATHER</span>
+            <h1 class="logo-title">Bharat Temp-Track</h1>
+            <p class="logo-subtitle">Real-time Precision Glass Thermometer & Climate Hub</p>
+          </div>
+        </header>
+
+        <!-- Search Bar with Autocomplete -->
+        <div class="search-section">
+          <div class="search-box-wrapper">
+            <i data-lucide="search" class="search-icon"></i>
+            <input type="text" id="citySearchInput" placeholder="Search any city in India..." autocomplete="off">
+            <button class="clear-search-btn" id="clearSearchBtn" style="display:none;">
+              <i data-lucide="x"></i>
+            </button>
+            <div class="loading-spinner" id="searchSpinner" style="display:none;"></div>
+          </div>
+          <!-- Dropdown Autocomplete results -->
+          <div class="autocomplete-dropdown" id="autocompleteDropdown" style="display:none;"></div>
+        </div>
+
+        <!-- Quick Select Cities Grid -->
+        <div class="quick-cities-section">
+          <h2 class="section-title">Popular Indian Cities</h2>
+          <div class="quick-cities-grid" id="quickCitiesGrid">
+            <!-- Populated via Javascript -->
+          </div>
+        </div>
+
+        <!-- Status bar (Live vs Simulation indicator) -->
+        <div class="mode-status-container">
+          <div class="mode-indicator" id="modeIndicator">
+            <span class="status-dot live"></span>
+            <span class="mode-text" id="modeText">LIVE MODE</span>
+          </div>
+          <button class="btn btn-reset" id="resetToLiveBtn" style="display:none;">
+            <i data-lucide="refresh-cw"></i> Sync with Live Weather
+          </button>
+        </div>
+
+        <!-- Weather Detail Card -->
+        <div class="weather-detail-card" id="weatherDetailCard">
+          <div class="city-info-header">
+            <div>
+              <h3 class="selected-city-name" id="selectedCityName">Mumbai, Maharashtra</h3>
+              <p class="selected-city-coords" id="selectedCityCoords">19.08° N, 72.88° E</p>
+            </div>
+            <div class="weather-icon-wrapper" id="weatherIconWrapper">
+              <!-- Animated / dynamic weather emoji/icon -->
+              <div class="weather-graphic animate-pulse" id="weatherGraphic">☀️</div>
+            </div>
+          </div>
+
+          <div class="detailed-metrics-grid">
+            <div class="metric-box">
+              <span class="metric-label"><i data-lucide="thermometer"></i> FEELS LIKE</span>
+              <span class="metric-value" id="feelsLikeValue">34°C</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label"><i data-lucide="droplets"></i> HUMIDITY</span>
+              <span class="metric-value" id="humidityValue">72%</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label"><i data-lucide="wind"></i> WIND SPEED</span>
+              <span class="metric-value" id="windSpeedValue">12 km/h</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label"><i data-lucide="cloud"></i> CONDITION</span>
+              <span class="metric-value" id="conditionText">Clear Sky</span>
+            </div>
+          </div>
+
+          <!-- Creative climate insight -->
+          <div class="climate-insight-box">
+            <i data-lucide="sparkles" class="insight-icon"></i>
+            <p class="climate-insight-text" id="climateInsightText">
+              Mumbai is experiencing warm and humid coastal weather. Perfect for a refreshing stroll along Marine Drive!
+            </p>
+          </div>
+        </div>
+
+        <!-- Footer / Credits -->
+        <footer class="app-footer">
+          <p>Powered by Open-Meteo API | Glass Thermometer Core by Antigravity</p>
+        </footer>
+
+      </section>
+
+      <!-- Right Column: Interactive Glass Thermometer -->
+      <section class="thermometer-panel glass-panel">
+        
+        <!-- Toggle Celsius/Fahrenheit -->
+        <div class="unit-toggle-wrapper">
+          <span class="toggle-label">Celsius</span>
+          <button class="unit-toggle-pill" id="unitTogglePill" aria-label="Toggle Temperature Unit">
+            <span class="toggle-indicator"></span>
+          </button>
+          <span class="toggle-label">Fahrenheit</span>
+        </div>
+
+        <!-- Thermometer Box -->
+        <div class="thermostat-ui">
+          <div class="thermostat">
+            <div class="thermostat-inner">
+              <div class="glass-noise"></div>
+              <div class="scale-container" id="scaleContainer"></div>
+              <div class="track" id="track">
+                <div class="mercury" id="mercury"></div>
+              </div>
+              <div class="knob-zone">
+                <div class="knob" id="knob"></div>
+              </div>
+            </div>
+          </div>
+          
+          <div class="temp-readout">
+            <div class="temp-value" id="tempValue">28°</div>
+            <div class="temp-label">CURRENT TEMPERATURE</div>
+            <div class="status-text" id="statusText">Comfortable</div>
+          </div>
+        </div>
+
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Load GSAP Core, Draggable, & custom JS -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/Draggable.min.js"></script>
+  <script src="temp.js"></script>
+
+</body>
+
+</html>
